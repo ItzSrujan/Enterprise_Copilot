@@ -1,7 +1,9 @@
 from collections.abc import Sequence
 from backend.app.rag.query.classification import classify_query
 from backend.app.rag.query.rewriting import rewrite_query
+from backend.app.observability.tracing import trace_rag_component
 
+@trace_rag_component(name="Query Processing", run_type="chain")
 def process_query(
     query: str,
     conversation_history: Sequence[dict[str, str]] | None = None

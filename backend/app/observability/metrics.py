@@ -14,7 +14,8 @@ def record_metric(
     metadata: dict[str, Any] | None = None,
 ) -> None:
     """
-    Record a numerical application metric.
+    Record a numerical application metric and attach to active LangSmith run metadata.
+    Enriches trace run metadata without automatically creating LangSmith dashboard charts.
 
     Example:
         record_metric("request_latency", 1.25, "seconds")
@@ -28,13 +29,32 @@ def record_metric(
         metadata or {},
     )
 
+    try:
+        from langsmith import get_current_run_tree
+
+        run_tree = get_current_run_tree()
+        if run_tree:
+            run_metadata: dict[str, Any] = {metric_name: value}
+            if unit:
+                run_metadata[f"{metric_name}_unit"] = unit
+            if metadata:
+                run_metadata.update(metadata)
+            run_tree.add_metadata(run_metadata)
+    except Exception as exc:
+        logger.debug(
+            "Failed to attach metric '%s' to active LangSmith run tree: %s",
+            metric_name,
+            exc,
+        )
+
 
 def record_event(
     event_name: str,
     metadata: dict[str, Any] | None = None,
 ) -> None:
     """
-    Record an application event.
+    Record an application event and attach to active LangSmith run events.
+    Enriches trace run events without automatically creating LangSmith dashboard charts.
 
     Example:
         record_event("llm_request_failed", {"component": "generation"})
@@ -45,6 +65,25 @@ def record_event(
         event_name,
         metadata or {},
     )
+
+    try:
+        from langsmith import get_current_run_tree
+
+        run_tree = get_current_run_tree()
+        if run_tree:
+            event_payload: dict[str, Any] = {
+                "name": event_name,
+                "time": time.time(),
+            }
+            if metadata:
+                event_payload.update(metadata)
+            run_tree.add_event(event_payload)
+    except Exception as exc:
+        logger.debug(
+            "Failed to attach event '%s' to active LangSmith run tree: %s",
+            event_name,
+            exc,
+        )
 
 
 @contextmanager

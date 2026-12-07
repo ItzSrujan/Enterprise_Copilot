@@ -1,9 +1,11 @@
-from fastapi import FastAPI
-from backend.app.api.router import api_router
-from fastapi.middleware.cors import CORSMiddleware
 from backend.app.observability.langsmith import initialize_langsmith
 
+# Initialize LangSmith tracing exactly once before importing modules that might instantiate LangChain components
 langsmith_enabled = initialize_langsmith()
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from backend.app.api.router import api_router
 
 app = FastAPI(
     title = "Enterprise Knowledge & Support Copilot",

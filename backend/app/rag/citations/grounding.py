@@ -4,6 +4,7 @@ from langchain_core.messages import (
     SystemMessage
 )
 from backend.app.observability.cost_tracker import CostTrackingCallback
+from backend.app.observability.tracing import trace_rag_component
 callback = CostTrackingCallback()
 
 def parse_grounding_response(raw: str) -> dict:
@@ -37,6 +38,7 @@ def parse_grounding_response(raw: str) -> dict:
 
     return result
 
+@trace_rag_component(name="Citation Grounding", run_type="chain")
 def validate_citation_grounding(
     answer: str,
     documents: list,

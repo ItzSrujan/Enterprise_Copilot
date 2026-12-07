@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     reranker_max_length: int = 512
     openrouter_api_key: SecretStr
     openrouter_model: str
-    openrouter_max_tokens: int = 1028
+    openrouter_max_tokens: int = 2048
     openrouter_temperature: float = 0.1
     openrouter_timeout: int = 60
     reranker_min_score: float | None = None

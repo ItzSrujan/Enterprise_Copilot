@@ -2,6 +2,7 @@ from sentence_transformers import CrossEncoder
 from langchain_core.documents import Document
 from backend.app.core.config import settings
 from backend.app.rag.reranking.base import BaseReranker
+from backend.app.observability.tracing import trace_rag_component
 
 class CrossEncoderReranker(BaseReranker):
     def __init__(self):
@@ -11,6 +12,7 @@ class CrossEncoderReranker(BaseReranker):
             max_length = settings.reranker_max_length
         )
         
+    @trace_rag_component(name="Reranking", run_type="chain")
     def rerank(
         self,
         query: str,

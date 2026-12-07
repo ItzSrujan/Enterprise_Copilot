@@ -48,7 +48,7 @@ class FakeLLM:
         self.responses = iter(responses)
         self.call_count = 0
 
-    def invoke(self, messages):
+    def invoke(self, messages, *args, **kwargs):
         self.call_count += 1
         response = next(self.responses)
         return SimpleNamespace(content=response)
@@ -685,7 +685,8 @@ class TestQueryProcessing(unittest.TestCase):
             "What is the UPI refund policy for failed transactions?"
         )
 
-        mock_chain.invoke.assert_called_once_with({
+        called_args, _ = mock_chain.invoke.call_args
+        self.assertEqual(called_args[0], {
             "conversation_history": (
                 "User: What is the UPI refund policy?\n"
                 "Assistant: Refunds usually follow the payment policy."

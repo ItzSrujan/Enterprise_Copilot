@@ -51,5 +51,6 @@ def test_combined_metrics():
         "precision": 0.4,
         "recall": 0.5,
         "f1_score": 0.4444,
-        "mrr": 1.0,
+        "reciprocal_rank": 1.0,
     }
+    assert "mrr" not in result

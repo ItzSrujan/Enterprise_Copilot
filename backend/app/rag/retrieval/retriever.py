@@ -8,7 +8,11 @@ from backend.app.rag.query.processor import process_query
 from backend.app.core.config import settings
 from backend.app.rag.guardrails.relevance import filter_relevant_documents
 from backend.app.rag.retrieval.tickets import TicketRetriever
+import time
 
+from backend.app.observability.metrics import record_metric
+from backend.app.observability.cost_tracker import get_active_request_id
+from backend.app.observability.tracing import trace_rag_component
 
 class DocRetriever:
     def __init__(self, data_path: str = "data/documents"):
@@ -16,6 +20,7 @@ class DocRetriever:
         self.reranker = CrossEncoderReranker()
         self.ticket_retriever = TicketRetriever()
 
+    @trace_rag_component(name="Retrieval", run_type="retriever")
     def retrieve(
         self,
         query: str,
@@ -84,30 +89,50 @@ class DocRetriever:
     ) -> dict:
         """Process a query, retrieve relevant documents, and return both."""
 
-        if not query or not query.strip():
-            raise ValueError("Query must not be empty.")
+        start_time = time.perf_counter()
 
-        if top_k <= 0 or candidate_k <= 0:
-            raise ValueError("top_k and candidate_k must be positive.")
+        try:
+            if not query or not query.strip():
+                raise ValueError("Query must not be empty.")
 
-        query_result = process_query(
-            query=query,
-            conversation_history=conversation_history,
-        )
+            if top_k <= 0 or candidate_k <= 0:
+                raise ValueError("top_k and candidate_k must be positive.")
 
-        processed_query = query_result["rewritten_query"]
+            query_result = process_query(
+                query=query,
+                conversation_history=conversation_history,
+            )
 
-        documents = self.retrieve(
-            query=processed_query,
-            top_k=top_k,
-            candidate_k=candidate_k,
-            doc_type=document_type,
-            file_name=file_name,
-        )
+            processed_query = query_result["rewritten_query"]
 
-        return {
-            "original_query": query_result["original_query"],
-            "processed_query": processed_query,
-            "category": query_result["category"],
-            "documents": documents,
-        }
+            documents = self.retrieve(
+                query=processed_query,
+                top_k=top_k,
+                candidate_k=candidate_k,
+                doc_type=document_type,
+                file_name=file_name,
+            )
+
+            return {
+                "original_query": query_result["original_query"],
+                "processed_query": processed_query,
+                "category": query_result["category"],
+                "documents": documents,
+            }
+
+        finally:
+            latency = time.perf_counter() - start_time
+            request_id = get_active_request_id()
+
+            metadata = (
+                {"request_id": request_id}
+                if request_id
+                else {}
+            )
+
+            record_metric(
+                "retrieval_latency",
+                round(latency, 6),
+                "seconds",
+                metadata,
+            )

@@ -11,6 +11,7 @@ from backend.app.rag.ingestion.cleaner import clean_documents
 from backend.app.rag.ingestion.metadata import enrich_metadata
 from backend.app.rag.ingestion.chunker import chunk_documents
 from backend.app.rag.retrieval.vector import store_chunk
+from backend.app.rag.retrieval.hybrid import refresh_hybrid_retrievers
 
 def create_document(
     db: Session,
@@ -72,6 +73,7 @@ def ingest_document(
 
         db.commit()
         db.refresh(document)
+        refresh_hybrid_retrievers()
 
         return document
 
@@ -127,6 +129,7 @@ def delete_document(
         # Remove document record
         db.delete(document)
         db.commit()
+        refresh_hybrid_retrievers()
 
         # Remove physical file after successful database commit
         path = Path(file_path)

@@ -1,7 +1,12 @@
 import csv
+import logging
 from pathlib import Path
 from langchain_core.documents import Document
 from backend.app.rag.retrieval.bm25 import BM25Retriever
+from backend.app.observability.tracing import trace_rag_component
+
+logger = logging.getLogger(__name__)
+
 
 class TicketRetriever:
     """Retrieve historical support tickets using BM25."""
@@ -21,16 +26,17 @@ class TicketRetriever:
         path = Path(csv_path)
         
         if not path.exists():
-            raise FileNotFoundError(
-                f"Support ticket file not found: {path}"
-            )
+            logger.warning("Support ticket file not found: %s. Ticket retrieval disabled.", path)
+            self.documents = []
+            self.bm25_retriever = BM25Retriever([])
+            return
             
         self.documents = self._load_tickets(path)
         
         if not self.documents:
-            raise ValueError(
-                f"No valid tickets found in {path}"
-            )
+            logger.warning("No valid tickets found in %s. Ticket retrieval empty.", path)
+            self.bm25_retriever = BM25Retriever([])
+            return
         
         self.bm25_retriever = BM25Retriever(self.documents)
     
@@ -91,6 +97,7 @@ class TicketRetriever:
                 )
         return documents
     
+    @trace_rag_component(name="Ticket Retrieval", run_type="retriever")
     def search(
         self,
         query: str,

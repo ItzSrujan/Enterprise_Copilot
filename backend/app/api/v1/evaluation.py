@@ -53,7 +53,8 @@ def run_evaluation(
             retrieved_documents = documents,
             relevant_chunk_ids = request.relevant_chunk_ids,
             llm = pipeline.generator.llm,
-            grounding_result = result.get("grounding_results")
+            grounding_result = result.get("grounding_results"),
+            run_id = result.get("run_id")
         )
         
         evaluation = create_evaluation_record(

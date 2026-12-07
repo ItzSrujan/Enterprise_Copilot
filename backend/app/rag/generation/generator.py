@@ -1,3 +1,4 @@
+import time
 from collections.abc import Sequence
 
 from backend.app.rag.chains import build_generation_chain
@@ -8,7 +9,9 @@ from backend.app.rag.citations.grounding import validate_citation_grounding
 from backend.app.rag.guardrails.hallucination import (
     enforce_hallucination_guardrail
 )
-from backend.app.observability.cost_tracker import CostTrackingCallback
+from backend.app.observability.cost_tracker import CostTrackingCallback, get_active_request_id
+from backend.app.observability.metrics import record_metric, record_event
+from backend.app.observability.tracing import trace_rag_component
 
 callback = CostTrackingCallback()
 
@@ -83,6 +86,7 @@ class RAGGenerator:
         return "\n".join(history_parts)
 
     
+    @trace_rag_component(name="Answer Generation", run_type="chain")
     def generate(
         self,
         question: str,
@@ -124,17 +128,50 @@ class RAGGenerator:
             conversation_history
         )
 
-        # 2. Generate the answer.
-        answer = self.chain.invoke(
-            {
-                "context": context,
-                "question": question,
-                "conversation_history": formatted_history
-            },
-            config = {
-                "callbacks": [callback]
-            }
-        )
+        # 2. Generate the answer using streaming to capture model TTFT while buffering full output.
+        chain_input = {
+            "context": context,
+            "question": question,
+            "conversation_history": formatted_history,
+        }
+        chain_config = {
+            "callbacks": [callback]
+        }
+
+        gen_start_time = time.perf_counter()
+        ttft: float | None = None
+        chunks: list[str] = []
+
+        try:
+            if hasattr(self.chain, "stream"):
+                for chunk in self.chain.stream(chain_input, config=chain_config):
+                    content = chunk if isinstance(chunk, str) else getattr(chunk, "content", "")
+                    if content:
+                        if ttft is None:
+                            ttft = round(time.perf_counter() - gen_start_time, 6)
+                        chunks.append(content)
+                answer = "".join(chunks)
+            else:
+                answer = self.chain.invoke(chain_input, config=chain_config)
+                ttft = round(time.perf_counter() - gen_start_time, 6)
+
+            request_id = get_active_request_id()
+            metadata = {"request_id": request_id} if request_id else {}
+
+            if ttft is not None:
+                record_metric("ttft", ttft, "seconds", metadata)
+            else:
+                record_event("ttft_unavailable", {**metadata, "reason": "empty_content"})
+
+        except Exception as exc:
+            record_event(
+                "generation_failed",
+                {
+                    "error_type": type(exc).__name__,
+                    "request_id": get_active_request_id(),
+                },
+            )
+            raise
 
         # 3. Validate citation references.
         citations_result = validate_citations(
@@ -164,5 +201,6 @@ class RAGGenerator:
             "invalid_citations": citations_result["invalid_citations"],
             "has_invalid_citations": citations_result["has_invalid_citations"],
             "grounding_results": grounding_result,
-            "guardrail_results": guardrail_result
+            "guardrail_results": guardrail_result,
+            "ttft": ttft,
         }

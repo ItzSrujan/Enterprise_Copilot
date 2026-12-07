@@ -1,4 +1,7 @@
 
+from backend.app.observability.tracing import trace_rag_component
+
+@trace_rag_component(name="Hallucination Guardrail", run_type="chain")
 def enforce_hallucination_guardrail(
     answer: str,
     grounding_results: dict | None,
