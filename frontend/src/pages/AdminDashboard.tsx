@@ -13,9 +13,7 @@ import {
   Clock,
   ThumbsUp,
   ThumbsDown,
-  Layers,
   BarChart3,
-  MessageSquare,
 } from 'lucide-react';
 import { StatCard } from '@/components/dashboard/StatCard';
 import {
@@ -26,7 +24,7 @@ import {
 } from '@/components/dashboard/DashboardCharts';
 import { DashboardLayout } from '@/components/dashboard/DashboardLayout';
 import { useAuth } from '@/hooks/useAuth';
-import { DocumentItem, AdminStatsData, EvaluationItem, AdminFeedbackRecord } from '@/types';
+import { AdminStatsData, EvaluationItem, AdminFeedbackRecord } from '@/types';
 import { documentsApi } from '@/api/documents';
 import { evaluationApi } from '@/api/evaluation';
 import { feedbackApi } from '@/api/feedback';

@@ -213,6 +213,19 @@ class CostTrackingCallback(BaseCallbackHandler):
         self._lock = Lock()
         
     @staticmethod
+    def _deduplicate_model_name(model: str | None) -> str | None:
+        """Fix streamed AIMessageChunk metadata concatenation (e.g. 'modelAmodelA' -> 'modelA')."""
+        if not isinstance(model, str) or not model:
+            return model
+        n = len(model)
+        for k in range(2, 10):
+            if n % k == 0:
+                part = model[: n // k]
+                if part * k == model:
+                    return part
+        return model
+
+    @staticmethod
     def extract_model(response: LLMResult) -> str | None:
         """Extract the model identifier."""
 
@@ -221,7 +234,7 @@ class CostTrackingCallback(BaseCallbackHandler):
         model = llm_output.get("model_name")
 
         if model:
-            return model
+            return CostTrackingCallback._deduplicate_model_name(model)
 
         if response.generations:
             generation = response.generations[0][0]
@@ -232,7 +245,7 @@ class CostTrackingCallback(BaseCallbackHandler):
                     getattr(message, "response_metadata", {}) or {}
                 )
 
-                return (
+                return CostTrackingCallback._deduplicate_model_name(
                     metadata.get("model_name")
                     or metadata.get("model")
                 )

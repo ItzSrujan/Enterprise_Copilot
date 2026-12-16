@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from backend.app.auth.dependencies import get_current_user
 from backend.app.auth.permissions import require_roles
 from backend.app.auth.roles import UserRole
+from backend.app.core.config import settings
 from backend.app.db.session import get_db
 from backend.app.models.user import User
 from backend.app.schemas.document import DocumentResponse, AdminStatsResponse
@@ -42,17 +43,25 @@ DOCUMENT_TYPES = {
 
 UPLOAD_DIR = Path("data/documents")
 
-def calculate_upload_hash(file: UploadFile) -> str:
-    # Calculate SHA-256 hash of an uploaded file.
+def calculate_upload_hash(file: UploadFile, max_bytes: int | None = None) -> str:
+    # Calculate SHA-256 hash of an uploaded file while enforcing max_bytes in chunks.
     sha256 = hashlib.sha256()
-    
+    total_bytes = 0
+
     file.file.seek(0)
-    
+
     for chunk in iter(lambda: file.file.read(8192), b""):
+        total_bytes += len(chunk)
+        if max_bytes is not None and total_bytes > max_bytes:
+            file.file.seek(0)
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds maximum allowed size of {settings.max_upload_size_mb} MB.",
+            )
         sha256.update(chunk)
-        
+
     file.file.seek(0)
-    
+
     return sha256.hexdigest()
 
 @router.post(
@@ -81,7 +90,8 @@ def upload_document(
 
     original_name = Path(file.filename).name
 
-    content_hash = calculate_upload_hash(file)
+    max_bytes = settings.max_upload_size_mb * 1024 * 1024
+    content_hash = calculate_upload_hash(file, max_bytes=max_bytes)
     
     existing_document = (
         db.query(Document)

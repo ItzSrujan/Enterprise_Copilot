@@ -11,6 +11,33 @@ interface MessageProps {
   onFeedback?: (messageId: number, rating: FeedbackRating, comment?: string) => Promise<void>;
 }
 
+function formatAssistantMarkdown(content: string): string {
+  if (!content) return '';
+
+  let formatted = content;
+
+  // Separate inline bold headings or markdown headings from numbered list items on the same line
+  // e.g. "**Escalation** 4. Contact..." -> "**Escalation**\n\n4. Contact..."
+  formatted = formatted.replace(/(\*\*[^*\n]+\*\*)[ \t]+(\d+\.[ \t]+)/g, '$1\n\n$2');
+  formatted = formatted.replace(/(^|\n)(#{1,6}[ \t]+[^\n]+?)[ \t]+(\d+\.[ \t]+)/g, '$1$2\n\n$3');
+
+  // Deduplicate repeated verification warning blockquotes if present
+  const seenWarnings = new Set<string>();
+  const lines = formatted.split('\n');
+  const dedupedLines = lines.filter((line) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('> ⚠️') || trimmed.includes('Verification Notice:')) {
+      if (seenWarnings.has(trimmed)) {
+        return false;
+      }
+      seenWarnings.add(trimmed);
+    }
+    return true;
+  });
+
+  return dedupedLines.join('\n').trim();
+}
+
 export const Message: React.FC<MessageProps> = ({ message, onFeedback }) => {
   const isAssistant = message.role === 'assistant';
 
@@ -51,7 +78,7 @@ export const Message: React.FC<MessageProps> = ({ message, onFeedback }) => {
         {isAssistant ? (
           <div className="prose-assistant text-sm text-surface-800 leading-relaxed break-words">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {message.content}
+              {formatAssistantMarkdown(message.content)}
             </ReactMarkdown>
           </div>
         ) : (

@@ -158,6 +158,10 @@ class RAGGenerator:
             request_id = get_active_request_id()
             metadata = {"request_id": request_id} if request_id else {}
 
+            if not isinstance(answer, str) or not answer.strip():
+                record_event("generation_failed", {**metadata, "reason": "empty_response"})
+                raise RuntimeError("LLM provider returned an empty response.")
+
             if ttft is not None:
                 record_metric("ttft", ttft, "seconds", metadata)
             else:

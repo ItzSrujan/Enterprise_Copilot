@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 class ConversationCreate(BaseModel):
@@ -13,6 +14,8 @@ class MessageResponse(BaseModel):
     conversation_id: int
     role: str
     content: str
+    sources: list[dict[str, Any]] | None = None
+    citations: list[str] | None = None
     created_at: datetime
     
     model_config = ConfigDict(from_attributes = True)

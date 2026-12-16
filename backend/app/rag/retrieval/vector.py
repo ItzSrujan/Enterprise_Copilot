@@ -78,18 +78,35 @@ def store_chunk(documents: list[Document]) -> int:
 def similarity_search(
     query: str,
     k: int = 5,
+    doc_type: str | None = None,
+    file_name: str | None = None,
+    query_vector: list[float] | None = None,
+    session_factory: Callable[[], Session] = SessionLocal,
 ) -> list[Document]:
+    if k <= 0:
+        return []
 
-    embeddings = get_embeddings()
-    query_vector = embeddings.embed_query(query)
+    if query_vector is None:
+        embeddings = get_embeddings()
+        query_vector = embeddings.embed_query(query)
 
-    with SessionLocal() as session:
-        statement = (
-            select(Chunk).order_by(
-                Chunk.embedding.cosine_distance(query_vector)
-            ).limit(k)
-        )
+    distance_expr = Chunk.embedding.cosine_distance(query_vector)
+    statement = select(Chunk, distance_expr.label("distance"))
 
-        results = session.execute(statement).scalars().all()
+    if doc_type:
+        statement = statement.where(Chunk.document_type == doc_type)
+    if file_name:
+        statement = statement.where(Chunk.file_name == file_name)
 
-    return [chunk_to_document(chunk) for chunk in results]
+    statement = statement.order_by(distance_expr).limit(k)
+
+    with session_factory() as session:
+        rows = session.execute(statement).all()
+
+    documents = []
+    for chunk, distance in rows:
+        doc = chunk_to_document(chunk)
+        if isinstance(distance, (int, float)):
+            doc.metadata["vector_score"] = round(float(1.0 - distance), 6)
+        documents.append(doc)
+    return documents

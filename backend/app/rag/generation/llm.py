@@ -13,15 +13,20 @@ from backend.app.core.config import settings
 class OpenRouterLLM:
     """LangChain chat client for OpenRouter-hosted models."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        model: str | None = None,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> None:
         api_key = settings.openrouter_api_key.get_secret_value()
 
         if not api_key.strip():
             raise ValueError("OPENROUTER_API_KEY must not be empty.")
 
-        self.model = settings.openrouter_model
-        self.max_tokens = settings.openrouter_max_tokens
-        self.temperature = settings.openrouter_temperature
+        self.model = model or settings.openrouter_model
+        self.max_tokens = max_tokens if max_tokens is not None else settings.openrouter_max_tokens
+        self.temperature = temperature if temperature is not None else settings.openrouter_temperature
 
         self.llm = ChatOpenAI(
             model = self.model,

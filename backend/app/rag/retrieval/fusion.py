@@ -1,4 +1,5 @@
 from collections import defaultdict
+from collections.abc import Sequence
 from langchain_core.documents import Document
 
 
@@ -38,14 +39,22 @@ def _document_key(doc: Document) -> str:
 def reciprocal_rank_fusion(
     result_lists: list[list[Document]],
     k: int = 60,
+    weights: Sequence[float] | None = None,
 ) -> list[Document]:
     if k <= 0:
         raise ValueError("K must be positive")
 
+    if weights is not None and len(weights) != len(result_lists):
+        raise ValueError("weights length must match result_lists length")
+
     scores: dict[str, float] = defaultdict(float)
     docs_by_key: dict[str, Document] = {}
 
-    for results in result_lists:
+    for list_idx, results in enumerate(result_lists):
+        weight = float(weights[list_idx]) if weights is not None else 1.0
+        if weight <= 0.0:
+            continue
+
         seen_in_list: set[str] = set()
 
         for rank, doc in enumerate(results, start=1):
@@ -56,8 +65,8 @@ def reciprocal_rank_fusion(
 
             seen_in_list.add(key)
 
-            # RRF score
-            scores[key] += 1.0 / (k + rank)
+            # Weighted RRF score
+            scores[key] += weight * (1.0 / (k + rank))
 
             # Keep the document representation for the final result.
             if key not in docs_by_key:
@@ -68,4 +77,11 @@ def reciprocal_rank_fusion(
         key=lambda key: scores[key],
         reverse=True,
     )
-    return [docs_by_key[key] for key in ranked_keys]
+    fused_docs = []
+    for key in ranked_keys:
+        doc = docs_by_key[key]
+        if doc.metadata is None:
+            doc.metadata = {}
+        doc.metadata["rrf_score"] = round(scores[key], 6)
+        fused_docs.append(doc)
+    return fused_docs

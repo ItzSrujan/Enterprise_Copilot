@@ -3,6 +3,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from backend.app.core.config import settings
 from backend.app.db.base import Base
 
 class Chunk(Base):
@@ -20,7 +21,7 @@ class Chunk(Base):
     )
     
     embedding: Mapped[list[float]] = mapped_column(
-        Vector(384),
+        Vector(settings.embedding_dimension),
         nullable = False
     )
     

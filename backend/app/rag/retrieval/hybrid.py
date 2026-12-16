@@ -1,13 +1,14 @@
 import logging
 import threading
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from langchain_core.documents import Document
 from sqlalchemy.orm import Session
 
 from backend.app.db.session import SessionLocal
 from backend.app.observability.tracing import trace_rag_component
+from backend.app.rag.config import rag_config
 from backend.app.rag.retrieval.bm25 import BM25Retriever
 from backend.app.rag.retrieval.fusion import reciprocal_rank_fusion
 from backend.app.rag.retrieval.vector import load_persisted_chunks, similarity_search
@@ -84,23 +85,89 @@ class HybridRetriever:
         self,
         query: str,
         k: int = 5,
-        candidate_k: int = 20,
+        candidate_k: int | None = None,
+        doc_type: str | None = None,
+        file_name: str | None = None,
     ) -> list[Document]:
-        vector_results = similarity_search(
-            query=query,
-            k=candidate_k,
-        )
+        if not query or not query.strip() or k <= 0:
+            return []
 
-        with self._lock:
-            bm25 = self.bm25_retriever
+        vec_k = candidate_k if candidate_k is not None else rag_config.vector_candidate_k
+        bm25_k = candidate_k if candidate_k is not None else rag_config.bm25_candidate_k
 
-        bm25_results = bm25.search(
-            query=query,
-            k=candidate_k,
-        )
+        result_lists: list[list[Document]] = []
+        weights: list[float] = []
+
+        if rag_config.enable_vector_search:
+            vector_results = similarity_search(
+                query=query,
+                k=vec_k,
+                doc_type=doc_type,
+                file_name=file_name,
+                session_factory=self._session_factory,
+            )
+            result_lists.append(vector_results)
+            weights.append(rag_config.rrf_vector_weight)
+
+        if rag_config.enable_bm25:
+            with self._lock:
+                bm25 = self.bm25_retriever
+            bm25_results = bm25.search(
+                query=query,
+                k=bm25_k,
+                doc_type=doc_type,
+                file_name=file_name,
+            )
+            result_lists.append(bm25_results)
+            weights.append(rag_config.rrf_bm25_weight)
+
+        if not result_lists:
+            return []
 
         fused_results = reciprocal_rank_fusion(
-            [vector_results, bm25_results]
+            result_lists,
+            k=rag_config.rrf_k,
+            weights=weights,
         )
 
         return fused_results[:k]
+
+    def search_multi(
+        self,
+        queries: Sequence[str],
+        k: int = 5,
+        candidate_k: int | None = None,
+        doc_type: str | None = None,
+        file_name: str | None = None,
+    ) -> list[Document]:
+        """Run hybrid retrieval across multiple query variants and fuse with RRF."""
+        cleaned = [q.strip() for q in queries if isinstance(q, str) and q.strip()]
+        if not cleaned or k <= 0:
+            return []
+        if len(cleaned) == 1:
+            return self.search(
+                query=cleaned[0],
+                k=k,
+                candidate_k=candidate_k,
+                doc_type=doc_type,
+                file_name=file_name,
+            )
+
+        per_query_lists = [
+            self.search(
+                query=q,
+                k=candidate_k or rag_config.vector_candidate_k,
+                candidate_k=candidate_k,
+                doc_type=doc_type,
+                file_name=file_name,
+            )
+            for q in cleaned
+        ]
+        # Give primary query full weight and secondary sub-queries slightly lower weight
+        weights = [1.0] + [0.8] * (len(per_query_lists) - 1)
+        fused = reciprocal_rank_fusion(
+            per_query_lists,
+            k=rag_config.rrf_k,
+            weights=weights,
+        )
+        return fused[:k]

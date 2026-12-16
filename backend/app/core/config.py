@@ -5,16 +5,19 @@ class Settings(BaseSettings):
     Application configuration loaded from environment variables.
     """
     embedding_provider: str = "huggingface"
-    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_model: str = "BAAI/bge-base-en-v1.5"
+    embedding_dimension: int = 768
     embedding_device: str = "cpu"
     normalize_embeddings: bool = True
     database_url: str
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
+    max_upload_size_mb: int = 10
     reranker_model: str = "BAAI/bge-reranker-base"
     reranker_device: str = "cpu"
     reranker_max_length: int = 512
     openrouter_api_key: SecretStr
     openrouter_model: str
-    openrouter_max_tokens: int = 2048
+    openrouter_max_tokens: int = 4096
     openrouter_temperature: float = 0.1
     openrouter_timeout: int = 60
     reranker_min_score: float | None = None

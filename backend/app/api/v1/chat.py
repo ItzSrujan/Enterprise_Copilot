@@ -1,8 +1,11 @@
 
+import logging
 from functools import lru_cache
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+
+logger = logging.getLogger(__name__)
 
 from backend.app.auth.dependencies import get_current_user
 from backend.app.models.user import User
@@ -86,6 +89,8 @@ def chat(
             conversation_id=conversation_id,
             user_content=request.question,
             assistant_content=result["answer"],
+            assistant_sources=result.get("sources"),
+            assistant_citations=result.get("citations"),
         )
         
         result["conversation_id"] = conversation_id
@@ -98,4 +103,11 @@ def chat(
         raise HTTPException(
             status_code = status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail = str(exc)
+        ) from exc
+
+    except Exception as exc:
+        logger.exception("Chat endpoint failed: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The AI service is temporarily unavailable. Please try again shortly.",
         ) from exc

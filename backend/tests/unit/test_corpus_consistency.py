@@ -174,13 +174,21 @@ def test_9_concurrent_refresh_and_search_are_safe():
 
 
 def test_10_ticket_retrieval_keeps_chunk_id_none():
-    tkt = TicketRetriever("data/tickets/support_tickets.csv")
-    hits = tkt.search("UPI payment pending", k=3)
-    assert len(hits) > 0
-    for doc in hits:
-        assert doc.metadata["source_type"] == "support_ticket"
-        assert doc.metadata["ticket_id"].startswith("TKT-")
-        assert doc.metadata.get("chunk_id") is None
+    import os
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        csv_path = os.path.join(tmpdir, "tickets.csv")
+        with open(csv_path, "w", encoding="utf-8", newline="") as f:
+            f.write("ticket_id,issue,resolution,category,status\n")
+            f.write("TKT-101,UPI payment pending for 20 minutes,Wait 15 minutes and verify bank status,payments,open\n")
+        tkt = TicketRetriever(csv_path)
+        hits = tkt.search("UPI payment pending", k=3)
+        assert len(hits) > 0
+        for doc in hits:
+            assert doc.metadata["source_type"] == "support_ticket"
+            assert doc.metadata["ticket_id"].startswith("TKT-")
+            assert doc.metadata.get("chunk_id") is None
 
 
 def test_11_12_rrf_preserves_chunk_ids_and_separates_tickets():

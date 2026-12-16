@@ -110,7 +110,7 @@ def enforce_hallucination_guardrail(
 
     final_answer = answer
 
-    if warning:
+    if warning and warning not in answer:
         final_answer = f"{answer}\n\n> ⚠️ **{warning}**"
 
     return {

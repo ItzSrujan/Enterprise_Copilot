@@ -1,3 +1,4 @@
+import math
 from typing import Any, Sequence
 
 
@@ -197,6 +198,47 @@ def calculate_mrr(
         return calculate_reciprocal_rank(retrieved_ids_or_ranks, relevant_ids, k=k)
 
     return calculate_dataset_mrr(retrieved_ids_or_ranks)
+
+
+def calculate_ndcg(
+    retrieved_ids: Sequence[Any],
+    relevant_ids: Sequence[Any],
+    k: int | None = None,
+) -> float:
+    """
+    Calculate Normalized Discounted Cumulative Gain (NDCG@K) for binary relevance.
+    Duplicate retrieved IDs are not counted as additional relevant hits.
+    """
+    relevant_set = {
+        norm_id
+        for norm_id in (normalize_chunk_id(cid) for cid in relevant_ids)
+        if norm_id is not None
+    }
+    if not relevant_set:
+        return 0.0
+
+    if k is not None:
+        if k <= 0:
+            return 0.0
+        retrieved_ids = list(retrieved_ids)[:k]
+
+    if not retrieved_ids:
+        return 0.0
+
+    dcg = 0.0
+    seen_relevant: set[Any] = set()
+    for rank, chunk_id in enumerate(retrieved_ids, start=1):
+        norm_id = normalize_chunk_id(chunk_id)
+        if norm_id is not None and norm_id in relevant_set and norm_id not in seen_relevant:
+            seen_relevant.add(norm_id)
+            dcg += 1.0 / math.log2(rank + 1)
+
+    ideal_hits = min(len(relevant_set), len(retrieved_ids))
+    idcg = sum(1.0 / math.log2(rank + 1) for rank in range(1, ideal_hits + 1))
+    if idcg == 0.0:
+        return 0.0
+
+    return dcg / idcg
 
 
 def calculate_retrieval_metrics(

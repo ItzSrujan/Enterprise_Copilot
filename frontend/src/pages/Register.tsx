@@ -136,7 +136,7 @@ export default function RegisterPage() {
 
       // Redirect to login after brief pause for user feedback
       setTimeout(() => {
-        navigate('/login');
+        navigate('/login', { state: { registered: true, email: trimmedEmail } });
       }, 1500);
     } catch (err: any) {
       setApiError(err.message || 'Failed to create account. Please verify your details.');

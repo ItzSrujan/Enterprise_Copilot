@@ -1,23 +1,32 @@
 def classify_query(query: str) -> str:
-    """Classify queries using simple keyword rules."""
+    """Classify queries into broad domain categories using keyword rules."""
 
     text = query.lower()
 
     categories = {
+        "authentication": (
+            "login", "password", "otp", "authentication", "mfa", "sso", "lockout", "keygate"
+        ),
+        "troubleshooting": (
+            "error", "failed", "failure", "troubleshoot", "fix", "issue", "not working", "timeout", "429", "500"
+        ),
+        "policies": (
+            "policy", "compliance", "approval", "retention", "classification", "disaster recovery", "remote work", "privacy"
+        ),
+        "product_docs": (
+            "api", "webhook", "gateway", "integration", "dashboard", "sdk", "architecture", "configuration"
+        ),
         "payments": (
-            "payment", "transaction", "upi", "gateway", "charged"
+            "payment", "transaction", "upi", "charged", "invoice", "expense", "procurement"
         ),
         "refunds": (
-            "refund", "reimbursement", "money back"
+            "refund", "reimbursement", "money back", "reversal"
         ),
         "shipping": (
-            "shipping", "delivery", "tracking", "shipment"
-        ),
-        "authentication": (
-            "login", "password", "otp", "authentication"
+            "shipping", "delivery", "tracking", "shipment", "carrier"
         ),
         "escalation": (
-            "escalate", "escalation", "support team", "sla"
+            "escalate", "escalation", "support team", "sla", "ticket"
         ),
     }
 

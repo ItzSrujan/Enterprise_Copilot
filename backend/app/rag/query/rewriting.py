@@ -4,6 +4,7 @@ from functools import lru_cache
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
+from backend.app.rag.config import rag_config
 from backend.app.rag.generation.llm import OpenRouterLLM
 from backend.app.observability.cost_tracker import CostTrackingCallback
 callback = CostTrackingCallback()
@@ -18,14 +19,14 @@ Your task is to rewrite the latest user question into a standalone question
 using the supplied conversation history.
 
 RULES:
-- Resolve references such as "it", "that", "they", and "this".
-- Use previous user and assistant messages to understand the context.
+- Resolve pronouns, ellipses, and implicit references ("it", "that", "they", "this", "the same").
+- Use previous user and assistant messages to restore missing entities, document topics, or error codes.
+- Produce a clear, self-contained, search-friendly standalone question.
 - Preserve the original intent of the latest question.
 - Do not answer the question.
 - Do not add facts that are not present in the conversation.
 - If the question is already standalone, keep its meaning unchanged.
-- Return only the rewritten question.
-- Do not include explanations, labels, or quotation marks."""
+- Return only the rewritten question without explanations, labels, or quotation marks."""
         ),
         (
             "human",
@@ -60,7 +61,8 @@ def rewrite_query(
     
     history_parts = []
     
-    for message in conversation_history:
+    window = max(1, rag_config.query_history_window)
+    for message in list(conversation_history)[-window:]:
         role = message.get("role")
         content = message.get("content", "").strip()
         

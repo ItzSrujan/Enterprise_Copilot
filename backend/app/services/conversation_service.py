@@ -1,3 +1,4 @@
+from typing import Any
 from sqlalchemy import select, func, update
 from sqlalchemy.orm import Session
 
@@ -120,7 +121,9 @@ def save_message_pair(
     db: Session,
     conversation_id: int,
     user_content: str,
-    assistant_content: str
+    assistant_content: str,
+    assistant_sources: list[dict[str, Any]] | None = None,
+    assistant_citations: list[str] | None = None,
 ):
     """Save a user message and assistant response atomically."""
     user_message = Message(
@@ -132,7 +135,9 @@ def save_message_pair(
     assistant_message = Message(
         conversation_id = conversation_id,
         role = "assistant",
-        content = assistant_content
+        content = assistant_content,
+        sources = assistant_sources,
+        citations = assistant_citations,
     )
     
     try:

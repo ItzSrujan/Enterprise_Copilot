@@ -39,6 +39,7 @@ redis
 pyjwt
 passlib
 bcrypt
+pwdlib[argon2]
 
 # Configuration
 python-dotenv

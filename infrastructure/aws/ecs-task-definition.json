@@ -1,0 +1,78 @@
+{
+  "family": "enterprise-copilot-backend",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048",
+  "executionRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/enterprise-copilot-task-role",
+  "containerDefinitions": [
+    {
+      "name": "enterprise-copilot-backend",
+      "image": "<AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/enterprise-copilot-backend:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        { "name": "EMBEDDING_PROVIDER", "value": "huggingface" },
+        { "name": "EMBEDDING_MODEL", "value": "BAAI/bge-base-en-v1.5" },
+        { "name": "EMBEDDING_DIMENSION", "value": "768" },
+        { "name": "NORMALIZE_EMBEDDINGS", "value": "true" },
+        { "name": "OPENROUTER_MODEL", "value": "nvidia/nemotron-3-ultra-550b-a55b:free" },
+        { "name": "RAG_QUERY_EXPANSION_MODEL", "value": "scaledown/toolcall-fast:free" },
+        { "name": "OPENROUTER_MAX_TOKENS", "value": "2048" },
+        { "name": "OPENROUTER_TEMPERATURE", "value": "0.1" },
+        { "name": "OPENROUTER_TIMEOUT", "value": "60" },
+        { "name": "MAX_UPLOAD_SIZE_MB", "value": "10" },
+        { "name": "CORS_ORIGINS", "value": "https://YOUR-VERCEL-DOMAIN.vercel.app" },
+        { "name": "LANGSMITH_TRACING", "value": "true" },
+        { "name": "LANGSMITH_PROJECT", "value": "enterprise-knowledge-support-copilot" },
+        { "name": "LANGSMITH_ENDPOINT", "value": "https://api.smith.langchain.com" }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:enterprise-copilot/database-url"
+        },
+        {
+          "name": "OPENROUTER_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:enterprise-copilot/openrouter-api-key"
+        },
+        {
+          "name": "JWT_SECRET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:enterprise-copilot/jwt-secret-key"
+        },
+        {
+          "name": "ADMIN_INVITATION_CODE",
+          "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:enterprise-copilot/admin-invitation-code"
+        },
+        {
+          "name": "LANGSMITH_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:<AWS_REGION>:<AWS_ACCOUNT_ID>:secret:enterprise-copilot/langsmith-api-key"
+        }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')\" || exit 1"
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 30
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/enterprise-copilot-backend",
+          "awslogs-region": "<AWS_REGION>",
+          "awslogs-stream-prefix": "ecs"
+        }
+      }
+    }
+  ]
+}

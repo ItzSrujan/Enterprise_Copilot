@@ -24,6 +24,7 @@ export default function ChatPage() {
   const {
     messages,
     loading,
+    error,
     sendMessage,
     submitFeedback,
     loadConversation,
@@ -107,7 +108,7 @@ export default function ChatPage() {
 
   return (
     <DashboardLayout
-      currentRole={user?.role || 'employee'}
+      currentRole={user?.role === 'admin' ? 'admin' : 'employee'}
       userName={userName}
       userEmail={user?.email || ''}
       onLogout={logout}
@@ -155,6 +156,15 @@ export default function ChatPage() {
               <PanelLeftOpen className="h-4 w-4 text-brand-600" />
               <span className="text-[11px] font-medium hidden sm:inline">History</span>
             </button>
+          )}
+
+          {error && (
+            <div
+              role="alert"
+              className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700"
+            >
+              {error}
+            </div>
           )}
 
           <ChatWindow

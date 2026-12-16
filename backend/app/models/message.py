@@ -8,6 +8,7 @@ from sqlalchemy import (
     Text,
     func
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from backend.app.db.base import Base
 class Message(Base):
@@ -35,6 +36,16 @@ class Message(Base):
     content: Mapped[str] = mapped_column(
         Text,
         nullable = False
+    )
+
+    sources: Mapped[list[dict] | None] = mapped_column(
+        JSONB,
+        nullable = True
+    )
+
+    citations: Mapped[list[str] | None] = mapped_column(
+        JSONB,
+        nullable = True
     )
     
     created_at: Mapped[datetime] = mapped_column(

@@ -1,3 +1,5 @@
+import concurrent.futures
+import contextvars
 import json, re
 from langchain_core.messages import (
     HumanMessage,
@@ -59,56 +61,51 @@ def validate_citation_grounding(
         for index, document in enumerate(documents, start = 1)
     }
        
-    claims = []
-    
-    for sentence in split_cited_claims(answer):
-        sentence = sentence.strip()
-        
-        if not sentence:
-            continue
-        
+    raw_sentences = [s.strip() for s in split_cited_claims(answer) if s.strip()]
+    claims: list[dict | None] = [None] * len(raw_sentences)
+    pending_verifications: list[tuple[int, str, list[str], str]] = []
+
+    for idx, sentence in enumerate(raw_sentences):
         citation_ids = list(
             dict.fromkeys(
                 citation_pattern.findall(sentence)
             )
         )
-        
+
         if not citation_ids:
-            claims.append(
-                {
-                    "claim": sentence,
-                    "citations": [],
-                    "status": "uncited",
-                    "explanation": (
-                        "This claim has no inline citation and cannot "
-                        "be verified against a cited source."
-                    )
-                }
-            )
+            claims[idx] = {
+                "claim": sentence,
+                "citations": [],
+                "status": "uncited",
+                "explanation": (
+                    "This claim has no inline citation and cannot "
+                    "be verified against a cited source."
+                )
+            }
             continue
-        
+
         valid_ids = [
             source_id
             for source_id in citation_ids
             if source_id in source_map
         ]
-        
+
         if not valid_ids:
-            claims.append(
-                {
-                    "claim": sentence,
-                    "citations": citation_ids,
-                    "status": "unsupported",
-                    "explanation": "No cited source matches the retrieved documents."
-                }
-            )
+            claims[idx] = {
+                "claim": sentence,
+                "citations": citation_ids,
+                "status": "unsupported",
+                "explanation": "No cited source matches the retrieved documents."
+            }
             continue
-        
+
         evidence = "\n\n".join(
             f"[{source_id}]\n{source_map[source_id]}"
             for source_id in valid_ids
         )
-        
+        pending_verifications.append((idx, sentence, valid_ids, evidence))
+
+    def _verify_one(sentence: str, valid_ids: list[str], evidence: str) -> dict:
         prompt = f"""
         Your task is to verify one factual claim against its cited evidence.
 
@@ -138,7 +135,7 @@ def validate_citation_grounding(
         CITED EVIDENCE:
         {evidence}
         """
-        
+
         try:
             response = llm.invoke(
                 [
@@ -154,47 +151,66 @@ def validate_citation_grounding(
                     "callbacks": [callback]
                 }
             )
-            
+
             raw = response.content
-            
+
             if not isinstance(raw, str):
                 raise ValueError("Verifier returned non-text output")
 
             result = parse_grounding_response(raw)
-            
+
             status = result.get("status")
             explanation = result.get("explanation", "")
-            
+
             if isinstance(status, str):
                 status = status.strip().lower()
-                
+
             if status not in {"supported", "unsupported", "uncertain"}:
                 raise ValueError(f"Invalid grounding status: {status!r}")
-            
+
             if not isinstance(explanation, str):
                 raise ValueError("Invalid grounding explanation.")
-            
-            claims.append(
-                {
-                    "claim": sentence,
-                    "citations": valid_ids,
-                    "status": status,
-                    "explanation": explanation
-                }
-            )
+
+            return {
+                "claim": sentence,
+                "citations": valid_ids,
+                "status": status,
+                "explanation": explanation
+            }
         except Exception as e:
             # Fail closed: do not treat verification failures as success.
-            claims.append(
-                {
-                    "claim": sentence,
-                    "citations": valid_ids,
-                    "status": "uncertain",
-                    "explanation": (
-                        f"Grounding verification failed:"
-                        f"{type(e).__name__}: {str(e)[:200]}"
-                    )
-                }
-            )
+            return {
+                "claim": sentence,
+                "citations": valid_ids,
+                "status": "uncertain",
+                "explanation": (
+                    f"Grounding verification failed:"
+                    f"{type(e).__name__}: {str(e)[:200]}"
+                )
+            }
+
+    if len(pending_verifications) == 1:
+        idx, sentence, valid_ids, evidence = pending_verifications[0]
+        claims[idx] = _verify_one(sentence, valid_ids, evidence)
+    elif len(pending_verifications) > 1:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=min(len(pending_verifications), 5)
+        ) as executor:
+            futures = {
+                executor.submit(
+                    contextvars.copy_context().run,
+                    _verify_one,
+                    sentence,
+                    valid_ids,
+                    evidence,
+                ): idx
+                for idx, sentence, valid_ids, evidence in pending_verifications
+            }
+            for future in concurrent.futures.as_completed(futures):
+                idx = futures[future]
+                claims[idx] = future.result()
+
+    claims = [c for c in claims if c is not None]
     counts = {
         status: sum(1 for claim in claims if claim["status"] == status)
         for status in ("supported", "unsupported", "uncertain", "uncited")

@@ -1,8 +1,11 @@
 
+from collections.abc import Sequence
 from langchain_core.documents import Document
 
+from backend.app.rag.config import rag_config
 from backend.app.rag.retrieval.hybrid import HybridRetriever
 from backend.app.rag.retrieval.filters import filter_documents
+from backend.app.rag.retrieval.fusion import reciprocal_rank_fusion
 from backend.app.rag.reranking.cross_encoder import CrossEncoderReranker
 from backend.app.rag.query.processor import process_query
 from backend.app.core.config import settings
@@ -24,32 +27,68 @@ class DocRetriever:
     def retrieve(
         self,
         query: str,
-        top_k: int = 5,
-        candidate_k: int = 20,
+        top_k: int | None = None,
+        candidate_k: int | None = None,
         doc_type: str | None = None,
         file_name: str | None = None,
+        expanded_queries: Sequence[str] | None = None,
     ) -> list[Document]:
+        effective_top_k = top_k if top_k is not None else rag_config.retrieval_top_k
+        effective_candidate_k = candidate_k if candidate_k is not None else rag_config.vector_candidate_k
 
-        if not query.strip() or top_k <= 0 or candidate_k <= 0:
+        if not query.strip() or effective_top_k <= 0 or effective_candidate_k <= 0:
             return []
 
-        # Step 1: Retrieve PDF/document candidates using hybrid search.
-        candidates = self.hybrid_retriever.search(
-            query=query,
-            k=candidate_k,
-            candidate_k=candidate_k,
-        )
+        queries = [q for q in (expanded_queries or [query]) if isinstance(q, str) and q.strip()]
+        if not queries:
+            queries = [query]
 
-        # Step 2: Retrieve support-ticket candidates.
-        ticket_candidates = self.ticket_retriever.search(
-            query=query,
-            k=candidate_k,
-        )
+        # Step 1: Retrieve PDF/document candidates using metadata-aware hybrid search.
+        if len(queries) > 1 and hasattr(self.hybrid_retriever, "search_multi"):
+            doc_candidates = self.hybrid_retriever.search_multi(
+                queries=queries,
+                k=effective_candidate_k,
+                candidate_k=effective_candidate_k,
+                doc_type=doc_type,
+                file_name=file_name,
+            )
+        else:
+            try:
+                doc_candidates = self.hybrid_retriever.search(
+                    query=queries[0],
+                    k=effective_candidate_k,
+                    candidate_k=effective_candidate_k,
+                    doc_type=doc_type,
+                    file_name=file_name,
+                )
+            except TypeError:
+                # Backward compatibility for mock HybridRetrievers without filter kwargs
+                doc_candidates = self.hybrid_retriever.search(
+                    query=queries[0],
+                    k=effective_candidate_k,
+                    candidate_k=effective_candidate_k,
+                )
 
-        # Step 3: Combine document and ticket candidates.
-        candidates.extend(ticket_candidates)
+        # Step 2: Retrieve support-ticket candidates if enabled.
+        ticket_candidates: list[Document] = []
+        if rag_config.enable_ticket_retrieval and self.ticket_retriever is not None:
+            ticket_k = min(effective_candidate_k, rag_config.ticket_candidate_k)
+            ticket_candidates = self.ticket_retriever.search(
+                query=queries[0],
+                k=ticket_k,
+            )
 
-        # Step 4: Apply optional metadata filters.
+        # Step 3: Deduplicate and combine document and ticket candidates via RRF.
+        if doc_candidates and ticket_candidates:
+            candidates = reciprocal_rank_fusion(
+                [doc_candidates, ticket_candidates],
+                k=rag_config.rrf_k,
+                weights=[1.0, rag_config.rrf_ticket_weight],
+            )
+        else:
+            candidates = doc_candidates or ticket_candidates
+
+        # Step 4: Apply metadata filters (ensures ticket/mock candidates also respect filters).
         candidates = filter_documents(
             candidates,
             doc_type=doc_type,
@@ -59,24 +98,33 @@ class DocRetriever:
         if not candidates:
             return []
 
-        # Step 5: Rerank all candidates by relevance to the query.
-        ranked_docs = self.reranker.rerank(
-            query=query,
-            documents=candidates,
-            top_n=len(candidates),
-        )
+        # Step 5: Rerank all candidates by relevance to the primary query.
+        if rag_config.enable_reranking:
+            ranked_docs = self.reranker.rerank(
+                query=query,
+                documents=candidates,
+                top_n=len(candidates),
+            )
+        else:
+            ranked_docs = candidates
 
         # Step 6: Remove documents below the configured relevance threshold.
-        min_score = settings.reranker_min_score
+        min_score = (
+            settings.reranker_min_score
+            if settings.reranker_min_score is not None
+            else rag_config.reranker_min_score
+        )
 
-        if min_score is not None:
+        if min_score is not None and rag_config.enable_reranking:
             ranked_docs = filter_relevant_documents(
                 documents=ranked_docs,
                 min_score=min_score,
+                min_keep=rag_config.min_relevant_docs,
+                soft_floor=rag_config.reranker_soft_floor,
             )
 
         # Step 7: Return only the highest-ranked relevant documents.
-        return ranked_docs[:top_k]
+        return ranked_docs[:effective_top_k]
 
     def search_with_query_processing(
         self,
@@ -104,14 +152,25 @@ class DocRetriever:
             )
 
             processed_query = query_result["rewritten_query"]
+            expanded_queries = query_result.get("expanded_queries") or [processed_query]
 
-            documents = self.retrieve(
-                query=processed_query,
-                top_k=top_k,
-                candidate_k=candidate_k,
-                doc_type=document_type,
-                file_name=file_name,
-            )
+            if len(expanded_queries) > 1:
+                documents = self.retrieve(
+                    query=processed_query,
+                    top_k=top_k,
+                    candidate_k=candidate_k,
+                    doc_type=document_type,
+                    file_name=file_name,
+                    expanded_queries=expanded_queries,
+                )
+            else:
+                documents = self.retrieve(
+                    query=processed_query,
+                    top_k=top_k,
+                    candidate_k=candidate_k,
+                    doc_type=document_type,
+                    file_name=file_name,
+                )
 
             return {
                 "original_query": query_result["original_query"],

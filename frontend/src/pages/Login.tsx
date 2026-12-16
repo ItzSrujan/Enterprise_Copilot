@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Mail,
   Lock,
@@ -12,7 +12,6 @@ import {
   FileText,
   Sparkles,
   User as UserIcon,
-  Headphones,
   Shield,
   ArrowRight,
 } from 'lucide-react';
@@ -23,8 +22,10 @@ import { UserRole } from '@/types';
 export default function LoginPage() {
   const { login, loading, user, isAuthenticated, error: authError } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as { registered?: boolean; email?: string } | null;
   const [selectedRole, setSelectedRole] = useState<UserRole>('employee');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(locationState?.email || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -158,7 +159,7 @@ export default function LoginPage() {
               <div>
                 <h3 className="text-sm font-semibold text-white">Role-Based Access Control</h3>
                 <p className="text-xs text-surface-400 leading-normal">
-                  Segregated privileges for Employees, Support Specialists, and System Administrators.
+                  Segregated privileges for Employees and System Administrators.
                 </p>
               </div>
             </div>
@@ -218,6 +219,17 @@ export default function LoginPage() {
               Select your role and enter credentials to access your enterprise dashboard.
             </p>
           </div>
+
+          {/* Registration Success Banner */}
+          {locationState?.registered && !displayError && (
+            <div className="mb-6 flex items-start gap-3 rounded-md border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-800 shadow-xs animate-in fade-in duration-200">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              <div className="flex-1">
+                <span className="font-semibold block mb-0.5">Account created</span>
+                <span>Your account has been registered. Please sign in with your credentials.</span>
+              </div>
+            </div>
+          )}
 
           {/* Error Alert Banner */}
           {displayError && (
