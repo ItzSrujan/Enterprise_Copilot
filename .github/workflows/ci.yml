@@ -36,13 +36,13 @@ jobs:
         run: python -c "from backend.app.main import app; assert app is not None"
 
       - name: Run backend unit tests
-        run: pytest backend/tests/unit
+        run: python -m pytest backend/tests/unit
 
       - name: Run authorization integration tests (when DB configured)
         if: env.TEST_DATABASE_URL != ''
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
-        run: pytest backend/tests/integration/test_authorization.py
+        run: python -m pytest backend/tests/integration/test_authorization.py
 
   frontend:
     runs-on: ubuntu-latest
