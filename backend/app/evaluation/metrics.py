@@ -268,3 +268,15 @@ def calculate_retrieval_metrics(
         "f1_score": round(f1, 4),
         "reciprocal_rank": round(rr, 4),
     }
+
+
+
+def calculate_precision_at_returned(
+    retrieved_ids: Sequence[Any],
+    relevant_ids: Sequence[Any],
+) -> float:
+    """
+    Calculate Precision@Returned: relevant unique hits divided by actual
+    number of returned documents (without padding to a fixed K).
+    """
+    return calculate_precision(retrieved_ids, relevant_ids, k=None)

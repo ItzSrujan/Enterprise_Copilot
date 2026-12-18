@@ -39,7 +39,10 @@ DOCUMENT_TYPES = {
     "policies",
     "faq",
     "troubleshooting",
+    "tickets",
 }
+
+ALLOWED_EXTENSIONS = {".pdf", ".csv"}
 
 UPLOAD_DIR = Path("data/documents")
 
@@ -82,10 +85,10 @@ def upload_document(
             detail="Invalid document type.",
         )
 
-    if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
+    if not file.filename or Path(file.filename).suffix.lower() not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
-            detail="Only PDF files are allowed.",
+            detail="Only PDF and CSV files are allowed.",
         )
 
     original_name = Path(file.filename).name

@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 class Settings(BaseSettings):
     """
     Application configuration loaded from environment variables.
@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     openrouter_temperature: float = 0.1
     openrouter_timeout: int = 60
     reranker_min_score: float | None = None
+
+    @field_validator("reranker_min_score", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, value):
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
     jwt_secret_key: SecretStr
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30

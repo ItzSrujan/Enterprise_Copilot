@@ -113,11 +113,11 @@ export default function ChatPage() {
       userEmail={user?.email || ''}
       onLogout={logout}
     >
-      <div className="flex h-[calc(100vh-4rem)] overflow-hidden rounded-xl border border-surface-200 bg-white shadow-2xs">
+      <div className="flex h-[calc(100vh-7rem)] overflow-hidden rounded-xl border border-surface-200 bg-white shadow-2xs">
         {/* Conversations History Sidebar */}
         {sidebarOpen && (
           <div className="w-64 sm:w-72 shrink-0 border-r border-surface-200 bg-surface-50 flex flex-col transition-all">
-            <div className="flex items-center justify-between border-b border-surface-200 px-3 py-2.5">
+            <div className="flex shrink-0 items-center justify-between border-b border-surface-200 px-3 py-2.5">
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-surface-700">
                 <MessageSquare className="h-3.5 w-3.5 text-brand-600" />
                 History ({conversations.length})

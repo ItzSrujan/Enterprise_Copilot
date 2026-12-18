@@ -40,6 +40,7 @@ def reciprocal_rank_fusion(
     result_lists: list[list[Document]],
     k: int = 60,
     weights: Sequence[float] | None = None,
+    score_key: str = "rrf_score",
 ) -> list[Document]:
     if k <= 0:
         raise ValueError("K must be positive")
@@ -82,6 +83,6 @@ def reciprocal_rank_fusion(
         doc = docs_by_key[key]
         if doc.metadata is None:
             doc.metadata = {}
-        doc.metadata["rrf_score"] = round(scores[key], 6)
+        doc.metadata[score_key] = round(scores[key], 6)
         fused_docs.append(doc)
     return fused_docs

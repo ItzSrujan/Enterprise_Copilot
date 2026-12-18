@@ -48,3 +48,35 @@ def evaluate_retrieval(
         retrieved_count=len(retrieved_documents),
         k=k,
     )
+
+
+
+def evaluate_retrieval_with_returned(
+    retrieved_documents: list[Document],
+    relevant_chunk_ids: list[int | str],
+    k: int | None = None,
+) -> dict:
+    """
+    Evaluate single-query retrieval with standard K-based metrics plus
+    Precision@Returned, returned_count, and per-query relevant/irrelevant chunk IDs.
+    """
+    base = evaluate_retrieval(retrieved_documents, relevant_chunk_ids, k=k)
+    retrieved_ids = [
+        normalize_chunk_id(doc.metadata.get("chunk_id")) if isinstance(getattr(doc, "metadata", None), dict) else None
+        for doc in retrieved_documents
+    ]
+    relevant_set = {
+        nid for nid in (normalize_chunk_id(cid) for cid in relevant_chunk_ids) if nid is not None
+    }
+    relevant_hits = [cid for cid in retrieved_ids if cid is not None and cid in relevant_set]
+    irrelevant_hits = [cid for cid in retrieved_ids if cid is None or cid not in relevant_set]
+
+    from backend.app.evaluation.metrics import calculate_precision_at_returned
+
+    return {
+        **base,
+        "precision_at_returned": calculate_precision_at_returned(retrieved_ids, relevant_chunk_ids),
+        "returned_count": len(retrieved_ids),
+        "relevant_retrieved_ids": relevant_hits,
+        "irrelevant_retrieved_ids": irrelevant_hits,
+    }

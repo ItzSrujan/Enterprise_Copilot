@@ -51,6 +51,9 @@ export const MessageInput: React.FC<MessageInputProps> = ({
       className="relative rounded-xl border border-surface-300 bg-white p-2 shadow-sm transition-all focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600/15"
     >
       <textarea
+        id="chat-message-input"
+        name="message"
+        aria-label="Ask a question"
         ref={textareaRef}
         rows={1}
         value={content}

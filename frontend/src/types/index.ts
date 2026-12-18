@@ -120,7 +120,8 @@ export type DocumentCategory =
   | "product_docs"
   | "policies"
   | "faq"
-  | "troubleshooting";
+  | "troubleshooting"
+  | "tickets";
 
 export interface DocumentItem {
   id: number;

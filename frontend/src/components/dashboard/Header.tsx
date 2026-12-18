@@ -27,7 +27,10 @@ export function Header({
             <Search className="h-4 w-4" />
           </div>
           <input
+            id="global-search"
+            name="search"
             type="search"
+            aria-label="Search enterprise knowledge, tickets, policies"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search enterprise knowledge, tickets, policies..."

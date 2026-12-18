@@ -108,5 +108,6 @@ class TicketRetriever:
         
         return self.bm25_retriever.search(
             query = query,
-            k = k
+            k = k,
+            require_match = True,
         )

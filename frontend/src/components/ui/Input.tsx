@@ -10,8 +10,9 @@ export interface InputProps
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helperText, icon, className = '', id, ...props }, ref) => {
-    const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+  ({ label, error, helperText, icon, className = '', id, name, ...props }, ref) => {
+    const inputId = id || (label ? label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : undefined);
+    const inputName = name || inputId;
 
     return (
       <div className="w-full space-y-1.5">
@@ -31,6 +32,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
           <input
             id={inputId}
+            name={inputName}
+            aria-invalid={error ? true : undefined}
             ref={ref}
             className={cn(
               'block w-full rounded-md border text-sm transition-colors placeholder:text-surface-400 focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:bg-surface-50 disabled:text-surface-400',

@@ -50,6 +50,7 @@ export default function KnowledgeBasePage() {
     { id: 'troubleshooting', label: 'Payment & Ops' },
     { id: 'product_docs', label: 'Product & Architecture' },
     { id: 'faq', label: 'General FAQ' },
+    { id: 'tickets', label: 'Support Tickets' },
   ];
 
   const filtered = documents.filter((doc) => {
@@ -97,6 +98,8 @@ export default function KnowledgeBasePage() {
         return 'bg-amber-50 text-amber-700 border-amber-200';
       case 'product_docs':
         return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      case 'tickets':
+        return 'bg-purple-50 text-purple-700 border-purple-200';
       case 'faq':
       default:
         return 'bg-surface-100 text-surface-700 border-surface-200';

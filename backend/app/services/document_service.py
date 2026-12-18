@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from backend.app.models.document import Document
 from backend.app.models.chunk import Chunk
 
-from backend.app.rag.ingestion.loaders import load_pdf
+from backend.app.rag.ingestion.loaders import load_csv, load_pdf
 from backend.app.rag.ingestion.cleaner import clean_documents
 from backend.app.rag.ingestion.metadata import enrich_metadata
 from backend.app.rag.ingestion.chunker import chunk_documents
@@ -47,8 +47,13 @@ def ingest_document(
         document.error_message = None
         db.commit()
 
-        # Load only the newly uploaded PDF
-        documents = load_pdf(Path(document.file_path))
+        # Load only the newly uploaded document (PDF or CSV)
+        file_path = Path(document.file_path)
+        is_csv = file_path.suffix.lower() == ".csv"
+        if is_csv:
+            documents = load_csv(file_path)
+        else:
+            documents = load_pdf(file_path)
 
         # Clean extracted text
         documents = clean_documents(documents)
@@ -59,14 +64,22 @@ def ingest_document(
             item.metadata["file_name"] = document.file_name
             item.metadata["document_type"] = document.document_type
 
-        # Split into retrieval-friendly chunks
-        chunks = chunk_documents(documents)
+        # Preserve logical CSV ticket rows intact unless unusually long
+        if is_csv:
+            chunks = []
+            for item in documents:
+                if len(item.page_content) <= 2000:
+                    chunks.append(item)
+                else:
+                    chunks.extend(chunk_documents([item]))
+        else:
+            chunks = chunk_documents(documents)
 
         # Store chunks and embeddings in PostgreSQL
         chunk_count = store_chunk(chunks)
 
         if chunk_count == 0:
-            raise ValueError("No chunks were generated from the PDF.")
+            raise ValueError("No chunks were generated from the document.")
 
         document.chunk_count = chunk_count
         document.status = "completed"

@@ -30,6 +30,7 @@ class BM25Retriever:
         k: int = 5,
         doc_type: str | None = None,
         file_name: str | None = None,
+        require_match: bool = False,
     ) -> list[Document]:
         if not self.documents or self.bm25 is None or k <= 0:
             return []
@@ -43,6 +44,8 @@ class BM25Retriever:
 
         candidate_indexes = []
         for index in range(len(self.documents)):
+            if require_match and not (query_token_set & self._doc_token_sets[index]):
+                continue
             doc = self.documents[index]
             metadata = doc.metadata or {}
             if doc_type and metadata.get("document_type") != doc_type:

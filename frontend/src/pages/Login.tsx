@@ -246,10 +246,17 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {/* Role Selector Segmented Control */}
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-surface-700 mb-2">
+              <span
+                id="account-role-label"
+                className="block text-xs font-semibold uppercase tracking-wider text-surface-700 mb-2"
+              >
                 Account Role
-              </label>
-              <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-100 p-1 border border-surface-200 shadow-inner">
+              </span>
+              <div
+                role="group"
+                aria-labelledby="account-role-label"
+                className="grid grid-cols-2 gap-1 rounded-lg bg-surface-100 p-1 border border-surface-200 shadow-inner"
+              >
                 {roleOptions.map((role) => {
                   const isSelected = selectedRole === role.id;
                   return (

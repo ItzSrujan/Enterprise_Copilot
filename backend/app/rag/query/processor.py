@@ -152,6 +152,44 @@ def expand_query_with_llm(query: str, max_queries: int | None = None) -> list[st
         return expand_query(cleaned, max_queries=limit)
 
 
+def decompose_multi_condition_query(query: str, max_subqueries: int = 3) -> list[str]:
+    """
+    Deterministically decompose multi-condition questions (2+ distinct clauses)
+    into focused subqueries while preserving the original query first.
+    Simple single-condition queries are returned unchanged as [query].
+    """
+    cleaned = query.strip()
+    if not cleaned:
+        return []
+
+    raw_parts = [p.strip(" ?;.") for p in re.split(r"[?;]+", cleaned) if p.strip(" ?;.")]
+    if len(raw_parts) <= 1:
+        and_parts = [
+            p.strip(" ?;.,")
+            for p in re.split(r",?\s+\b(?:and|versus|vs\.?)\b\s+", cleaned, flags=re.IGNORECASE)
+            if p.strip(" ?;.,")
+        ]
+        # Only split on 'and'/'versus' when at least two clauses look like substantive sub-conditions
+        if (
+            len(and_parts) >= 2
+            and sum(1 for p in and_parts if len(p.split()) >= 4) >= 2
+            and re.search(r"\b(what|which|how|who|when|where|can|does|is|are|should|why)\b", and_parts[1], flags=re.IGNORECASE)
+        ):
+            raw_parts = and_parts
+
+    variants: list[str] = [cleaned]
+    if len(raw_parts) <= 1:
+        return variants
+
+    for part in raw_parts:
+        if len(variants) >= max_subqueries:
+            break
+        if len(part.split()) >= 4 and part.casefold() != cleaned.casefold() and part not in variants:
+            variants.append(part)
+
+    return variants[:max_subqueries]
+
+
 @trace_rag_component(name="Query Processing", run_type="chain")
 def process_query(
     query: str,
@@ -170,11 +208,19 @@ def process_query(
     category = classify_query(query = rewritten_query)
     complex_flag = is_complex_query(rewritten_query)
 
-    if complex_flag:
-        if rag_config.enable_llm_query_expansion:
-            expanded_queries = expand_query_with_llm(rewritten_query)
+    if rag_config.enable_query_expansion:
+        if complex_flag:
+            if rag_config.enable_llm_query_expansion:
+                expanded_queries = expand_query_with_llm(rewritten_query)
+            else:
+                expanded_queries = expand_query(rewritten_query)
         else:
-            expanded_queries = expand_query(rewritten_query)
+            expanded_queries = [rewritten_query]
+    elif rag_config.enable_query_decomposition:
+        expanded_queries = decompose_multi_condition_query(
+            rewritten_query,
+            max_subqueries=rag_config.max_expanded_queries,
+        )
     else:
         expanded_queries = [rewritten_query]
 

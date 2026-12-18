@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { UploadCloud, FileText, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { UploadCloud, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { documentsApi } from '@/api/documents';
 import { DocumentItem } from '@/types';
@@ -21,13 +21,15 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({ onSuccess }) => 
     { value: 'product_docs', label: 'Product & Architecture Documentation (product_docs)' },
     { value: 'troubleshooting', label: 'Troubleshooting & Support Playbooks (troubleshooting)' },
     { value: 'faq', label: 'Frequently Asked Questions (faq)' },
+    { value: 'tickets', label: 'Support Tickets (tickets)' },
   ];
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const selected = e.target.files[0];
-      if (!selected.name.toLowerCase().endsWith('.pdf')) {
-        setError('Only PDF files are allowed by the backend ingestion pipeline.');
+      const lowerName = selected.name.toLowerCase();
+      if (!lowerName.endsWith('.pdf') && !lowerName.endsWith('.csv')) {
+        setError('Only PDF and CSV files are allowed by the backend ingestion pipeline.');
         setFile(null);
         return;
       }
@@ -89,7 +91,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({ onSuccess }) => 
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,application/pdf"
+          accept=".pdf,.csv,application/pdf,text/csv"
           onChange={handleFileChange}
           className="hidden"
         />
@@ -99,19 +101,24 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({ onSuccess }) => 
         </div>
 
         {file ? (
-          <div>
-            <p className="text-sm font-semibold text-surface-900">{file.name}</p>
+          <div className="w-full min-w-0 px-2">
+            <p
+              className="text-sm font-semibold text-surface-900 break-all line-clamp-2"
+              title={file.name}
+            >
+              {file.name}
+            </p>
             <p className="text-xs text-surface-500 mt-0.5">
-              {(file.size / 1024 / 1024).toFixed(2)} MB &bull; PDF format verified &bull; Ready to ingest
+              {(file.size / 1024 / 1024).toFixed(2)} MB &bull; {file.name.toLowerCase().endsWith('.csv') ? 'CSV' : 'PDF'} format verified &bull; Ready to ingest
             </p>
           </div>
         ) : (
           <div>
             <p className="text-sm font-semibold text-surface-800">
-              Click to select or drag and drop PDF document
+              Click to select or drag and drop PDF or CSV document
             </p>
             <p className="text-xs text-surface-400 mt-1">
-              Supported format: PDF only (Max 25MB)
+              Supported formats: PDF, CSV (Max 25MB)
             </p>
           </div>
         )}
@@ -147,14 +154,7 @@ export const DocumentUpload: React.FC<DocumentUploadProps> = ({ onSuccess }) => 
           disabled={!file || uploading}
           loading={uploading}
         >
-          {uploading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin mr-1.5" />
-              Ingesting &amp; Chunking...
-            </>
-          ) : (
-            'Ingest into Knowledge Base'
-          )}
+          {uploading ? 'Ingesting & Chunking...' : 'Ingest into Knowledge Base'}
         </Button>
       </div>
     </form>

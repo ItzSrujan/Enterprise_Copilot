@@ -11,6 +11,15 @@ export const SourceList: React.FC<SourceListProps> = ({ sources }) => {
 
   if (!sources || sources.length === 0) return null;
 
+  const formatCleanFileName = (src: Source, idx: number): string => {
+    const raw =
+      src.file_name ||
+      (src.file_path ? src.file_path.split(/[/\\]/).pop() : '') ||
+      `Source ${idx + 1}`;
+    // Strip leading 32-char hex upload UUID prefix if present
+    return raw.replace(/^[0-9a-f]{32}_/i, '');
+  };
+
   return (
     <div className="mt-3 rounded-lg border border-surface-200 bg-surface-50/80 p-2.5 text-xs text-surface-700">
       <button
@@ -41,7 +50,7 @@ export const SourceList: React.FC<SourceListProps> = ({ sources }) => {
                   <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-brand-100 text-[10px] text-brand-700 font-bold">
                     {src.source_id || idx + 1}
                   </span>
-                  {src.file_name || (src.file_path ? src.file_path.split(/[/\\]/).pop() : `Source ${idx + 1}`)}
+                  {formatCleanFileName(src, idx)}
                 </span>
                 {src.score !== undefined && (
                   <span className="rounded bg-surface-100 px-1.5 py-0.5 text-[10px] text-surface-600 font-mono">
@@ -54,14 +63,14 @@ export const SourceList: React.FC<SourceListProps> = ({ sources }) => {
                   "{src.content}"
                 </p>
               )}
-              {(src.page != null || src.page_number != null || src.file_path) && (
+              {(src.page != null || src.page_number != null || src.document_type) && (
                 <div className="mt-1 flex items-center justify-between text-[10px] text-surface-400">
                   <span>
                     {(src.page != null || src.page_number != null) && `Page ${src.page ?? src.page_number}`}
                   </span>
-                  {src.file_path && (
-                    <span className="truncate max-w-xs text-surface-400" title={src.file_path}>
-                      {src.file_path}
+                  {src.document_type && (
+                    <span className="rounded bg-surface-100 px-1.5 py-0.5 text-[10px] capitalize text-surface-500">
+                      {src.document_type.replace(/_/g, ' ')}
                     </span>
                   )}
                 </div>

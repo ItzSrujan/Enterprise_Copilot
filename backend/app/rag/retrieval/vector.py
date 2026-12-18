@@ -29,17 +29,35 @@ def chunk_to_document(chunk: Chunk) -> Document:
     )
 
 
+from backend.app.rag.ingestion.chunker import _extract_section_heading
+
+
 def load_persisted_chunks(
     session_factory: Callable[[], Session] = SessionLocal,
 ) -> list[Document]:
     """
-    Load all persisted document chunks from PostgreSQL ordered by primary key.
+    Load all persisted document chunks from PostgreSQL ordered by primary key,
+    enriching missing section_heading metadata in file/chunk order.
     """
     with session_factory() as session:
         statement = select(Chunk).order_by(Chunk.id.asc())
         results = session.execute(statement).scalars().all()
 
-    return [chunk_to_document(chunk) for chunk in results]
+    docs = [chunk_to_document(chunk) for chunk in results]
+    last_heading_by_file: dict[str, str] = {}
+    for doc in sorted(docs, key=lambda d: (str(d.metadata.get("file_name") or ""), int(d.metadata.get("chunk_id") or 0))):
+        if doc.metadata.get("section_heading"):
+            last_heading_by_file[str(doc.metadata.get("file_name") or "")] = str(doc.metadata["section_heading"])
+            continue
+        fname = str(doc.metadata.get("file_name") or "")
+        detected = _extract_section_heading(doc.page_content)
+        if detected:
+            last_heading_by_file[fname] = detected
+            doc.metadata["section_heading"] = detected
+        elif fname in last_heading_by_file:
+            doc.metadata["section_heading"] = last_heading_by_file[fname]
+
+    return docs
 
 
 def store_chunk(documents: list[Document]) -> int:
@@ -62,7 +80,7 @@ def store_chunk(documents: list[Document]) -> int:
             file_name=metadata.get("file_name", "unknown"),
             file_path=metadata.get("file_path", ""),
             document_type=metadata.get("document_type", "unknown"),
-            page=metadata.get("page"),
+            page=metadata.get("page") if metadata.get("page") is not None else 0,
             meta_data=metadata,
         )
 
